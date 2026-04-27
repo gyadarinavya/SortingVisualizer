@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sorting Visualizer</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a3d;
+    --text: #e8e8f0;
+    --muted: #6b6b8a;
+    --accent: #7c6cfc;
+    --accent2: #fc6c8a;
+    --accent3: #6cfcd4;
+    --bar-default: #2a2a4a;
+    --bar-active: #7c6cfc;
+    --bar-compare: #fc6c8a;
+    --bar-sorted: #6cfcd4;
+    --bar-pivot: #fcd46c;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #00001a;
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Night sky canvas */
+  #night-sky {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* Shooting star */
+  .shooting-star {
+    position: fixed;
+    width: 2px;
+    height: 2px;
+    background: white;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0;
+  }
+
+  .shooting-star::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%);
+    width: 80px;
+    height: 1px;
+    background: linear-gradient(to left, white, transparent);
+  }
+
+  /* Everything above the sky */
+  header, .container {
+    position: relative;
+    z-index: 2;
+  }
+
+  body::before { display: none; }
+
+  header {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+
+  header h1 {
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, var(--accent), var(--accent2), var(--accent3));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  header p {
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.78rem;
+    margin-top: 6px;
+    letter-spacing: 0.05em;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 960px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  /* Algorithm selector */
+  .algo-tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: 100%;
+  }
+
+  .algo-tab {
+    flex: 1;
+    white-space: nowrap;
+  }
+
+  .algo-tab {
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.01em;
+    flex: 1;
+    white-space: nowrap;
+  }
+
+  .algo-tab:hover { border-color: var(--accent); color: var(--text); }
+
+  .tab-tc {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    opacity: 0.65;
+    margin-left: 6px;
+    font-weight: 400;
+  }
+
+  .algo-tab.active .tab-tc { opacity: 0.9; }
+  .algo-tab.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  /* Custom array input */
+  .array-input-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .array-input-wrap {
+    flex: 1;
+    min-width: 200px;
+    position: relative;
+  }
+
+  #custom-array-input {
+    width: 100%;
+    padding: 10px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.8rem;
+    outline: none;
+    transition: border-color 0.2s;
+    letter-spacing: 0.03em;
+  }
+
+  #custom-array-input::placeholder { color: var(--muted); }
+  #custom-array-input:focus { border-color: var(--accent); }
+  #custom-array-input.error { border-color: var(--accent2); }
+
+  .input-hint {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .input-hint.err { color: var(--accent2); }
+
+  /* Info panel */
+  .info-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .info-algo {
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .complexity-badges {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    padding: 3px 8px;
+    border-radius: 20px;
+    border: 1px solid;
+    display: inline-flex;
+    white-space: nowrap;
+    margin-right: 5px;
+  }
+
+  .badge.best { border-color: var(--accent3); color: var(--accent3); background: rgba(108,252,212,0.08); }
+  .badge.avg  { border-color: var(--accent);  color: var(--accent);  background: rgba(124,108,252,0.08); }
+  .badge.worst{ border-color: var(--accent2); color: var(--accent2); background: rgba(252,108,138,0.08); }
+  .badge.space{ border-color: var(--muted);   color: var(--muted);   background: transparent; }
+
+  /* Visualizer canvas */
+  .viz-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    position: relative;
+  }
+
+  .step-info {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 16px;
+    min-height: 20px;
+  }
+
+  .step-info span { color: var(--accent); }
+
+  #bar-container {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 280px;
+    padding: 0 4px;
+  }
+
+  .bar {
+    flex: 1;
+    border-radius: 4px 4px 0 0;
+    transition: height 0.15s ease, background-color 0.15s ease;
+    background: var(--bar-default);
+    position: relative;
+    min-width: 4px;
+  }
+
+  .bar.active   { background: var(--bar-active); }
+  .bar.compare  { background: var(--bar-compare); }
+  .bar.sorted   { background: var(--bar-sorted); }
+  .bar.pivot    { background: var(--bar-pivot); }
+
+  .bar-val {
+    position: absolute;
+    bottom: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  /* Progress bar */
+  .progress-track {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 28px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 2px;
+    transition: width 0.2s ease;
+  }
+
+  /* Controls */
+  .controls {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 18px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s;
+    letter-spacing: 0.02em;
+  }
+
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+  button:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover:not(:disabled) { background: #6a5be8; border-color: #6a5be8; color: #fff; }
+
+  button.danger {
+    border-color: var(--accent2);
+    color: var(--accent2);
+  }
+
+  /* Speed + size controls */
+  .sliders { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
+
+  .slider-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 140px;
+  }
+
+  .slider-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .slider-label span { color: var(--accent); }
+
+  input[type=range] {
+    width: 100%;
+    accent-color: var(--accent);
+    height: 4px;
+    cursor: pointer;
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--muted);
+  }
+
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+  }
+
+  /* Step counter badge */
+  .step-counter {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 10px;
+  }
+
+  /* Complete banner */
+  .complete-banner {
+    display: none;
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    background: rgba(108,252,212,0.12);
+    border: 1px solid var(--accent3);
+    color: var(--accent3);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    padding: 6px 14px;
+    border-radius: 20px;
+    animation: pulse 2s ease infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+
+  /* Complexity viz mini chart */
+  .complexity-viz {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+
+  .complexity-viz h3 {
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  .complexity-chart {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .complexity-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .complexity-name {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--text);
+    width: 110px;
+    flex-shrink: 0;
+  }
+
+  .complexity-bar-wrap {
+    flex: 1;
+    height: 8px;
+    background: var(--surface2);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .complexity-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+  }
+
+  .complexity-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    width: 90px;
+    text-align: right;
+  }
+
+  @media (max-width: 600px) {
+    .info-panel { flex-direction: column; align-items: flex-start; }
+    .controls { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Sort.viz</h1>
+  <p>// STEP-BY-STEP SORTING ALGORITHM VISUALIZER</p>
+</header>
+
+<div class="container">
+
+  <!-- Algorithm Tabs -->
+  <div class="algo-tabs">
+    <button class="algo-tab active" onclick="selectAlgo('bubble')">Bubble Sort</button>
+    <button class="algo-tab" onclick="selectAlgo('selection')">Selection Sort</button>
+    <button class="algo-tab" onclick="selectAlgo('insertion')">Insertion Sort</button>
+    <button class="algo-tab" onclick="selectAlgo('merge')">Merge Sort</button>
+    <button class="algo-tab" onclick="selectAlgo('quick')">Quick Sort</button>
+  </div>
+
+  <!-- Custom Array Input -->
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 20px;">
+    <div style="font-family:'Space Mono',monospace;font-size:0.7rem;color:var(--muted);margin-bottom:10px;letter-spacing:0.05em;">CUSTOM ARRAY INPUT</div>
+    <div class="array-input-row">
+      <div class="array-input-wrap">
+        <input id="custom-array-input" type="text" placeholder="e.g. 42, 15, 8, 73, 3, 56, 27" spellcheck="false" />
+      </div>
+      <button onclick="useCustomArray()" style="white-space:nowrap;">↳ Use This Array</button>
+      <button onclick="generateArray()" style="white-space:nowrap;">⟳ Random</button>
+    </div>
+    <div class="input-hint" id="input-hint">Enter comma-separated numbers (2–40 values, each between 1–999)</div>
+  </div>
+
+  <!-- Info Panel -->
+  <div class="info-panel">
+    <span class="info-algo" id="algo-name">Bubble Sort</span>
+    <span id="complexity-badges">
+      <span class="badge best">Best: O(n)</span>
+      <span class="badge avg">Avg: O(n²)</span>
+      <span class="badge worst">Worst: O(n²)</span>
+      <span class="badge space">Space: O(1)</span>
+    </span>
+  </div>
+
+  <!-- Visualizer -->
+  <div class="viz-card">
+    <div class="complete-banner" id="complete-banner">✓ SORTED</div>
+    <div class="step-info" id="step-info">Press <span>Generate</span> to start, then use step controls or <span>Auto Play</span></div>
+    <div id="bar-container"></div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <div class="btn-group">
+      <button class="primary" onclick="generateArray()">⟳ Generate</button>
+      <button id="btn-prev" onclick="prevStep()" disabled>← Prev</button>
+      <button id="btn-next" onclick="nextStep()" disabled>Next →</button>
+      <button id="btn-play" onclick="togglePlay()" disabled>▶ Auto Play</button>
+      <button class="danger" onclick="reset()">✕ Reset</button>
+    </div>
+
+    <div class="sliders">
+      <div class="slider-group">
+        <div class="slider-label">SPEED <span id="speed-val">5</span></div>
+        <input type="range" id="speed" min="1" max="10" value="5">
+      </div>
+      <div class="slider-group">
+        <div class="slider-label">ARRAY SIZE <span id="size-val">20</span></div>
+        <input type="range" id="arr-size" min="5" max="40" value="20" onchange="generateArray()">
+      </div>
+      <div class="step-counter" id="step-counter">step 0 / 0</div>
+    </div>
+  </div>
+
+  <!-- Legend -->
+  <div class="legend" style="padding: 0 4px;">
+    <div class="legend-item"><div class="legend-dot" style="background:var(--bar-default)"></div> Unsorted</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--bar-active)"></div> Current</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--bar-compare)"></div> Comparing</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--bar-sorted)"></div> Sorted</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--bar-pivot)"></div> Min/Key</div>
+  </div>
+
+
+
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+let currentAlgo = 'bubble';
+let currentArray = [];  // tracks the last loaded array
+let steps = [];       // array of snapshots
+let stepIndex = -1;
+let playing = false;
+let playTimer = null;
+
+const ALGOS = {
+  bubble: {
+    name: 'Bubble Sort',
+    best: 'O(n)', avg: 'O(n²)', worst: 'O(n²)', space: 'O(1)',
+    description: (i, j, swapped) => swapped
+      ? `Swapped arr[${j}] & arr[${j+1}] — Pass ${i+1}`
+      : `Comparing arr[${j}] & arr[${j+1}] — Pass ${i+1}`,
+    complexityWidth: '80%'
+  },
+  selection: {
+    name: 'Selection Sort',
+    best: 'O(n²)', avg: 'O(n²)', worst: 'O(n²)', space: 'O(1)',
+    description: (i, j, minIdx) => `Finding min in [${i}..n-1] — currently at index ${j}, min at ${minIdx}`,
+    complexityWidth: '80%'
+  },
+  insertion: {
+    name: 'Insertion Sort',
+    best: 'O(n)', avg: 'O(n²)', worst: 'O(n²)', space: 'O(1)',
+    description: (i, j) => `Inserting arr[${i}] — shifting arr[${j}] right`,
+    complexityWidth: '80%'
+  },
+  merge: {
+    name: 'Merge Sort',
+    best: 'O(n log n)', avg: 'O(n log n)', worst: 'O(n log n)', space: 'O(n)',
+    complexityWidth: '46%'
+  },
+  quick: {
+    name: 'Quick Sort',
+    best: 'O(n log n)', avg: 'O(n log n)', worst: 'O(n²)', space: 'O(log n)',
+    complexityWidth: '46%'
+  }
+};
+
+// ─── Custom Array Input ───────────────────────────────────────────────────────
+function useCustomArray() {
+  const input = document.getElementById('custom-array-input');
+  const hint = document.getElementById('input-hint');
+  const raw = input.value.trim();
+
+  if (!raw) {
+    setInputError(input, hint, 'Please enter some numbers first.');
+    return;
+  }
+
+  const parsed = raw.split(/[\s,]+/).map(s => s.trim()).filter(Boolean);
+  const nums = parsed.map(Number);
+
+  if (nums.some(isNaN)) {
+    setInputError(input, hint, '✕ Invalid input — only numbers separated by commas please.');
+    return;
+  }
+  if (nums.some(n => n < 1 || n > 999)) {
+    setInputError(input, hint, '✕ Values must be between 1 and 999.');
+    return;
+  }
+  if (nums.length < 2) {
+    setInputError(input, hint, '✕ Need at least 2 numbers to sort.');
+    return;
+  }
+  if (nums.length > 40) {
+    setInputError(input, hint, '✕ Max 40 values allowed.');
+    return;
+  }
+
+  // Valid!
+  input.classList.remove('error');
+  hint.textContent = `✓ Using your array of ${nums.length} elements`;
+  hint.className = 'input-hint';
+  hint.style.color = 'var(--accent3)';
+
+  // Update size slider to reflect custom array length
+  document.getElementById('arr-size').value = nums.length;
+  document.getElementById('size-val').textContent = nums.length;
+
+  loadArray(nums, true);
+}
+
+function setInputError(input, hint, msg) {
+  input.classList.add('error');
+  hint.textContent = msg;
+  hint.style.color = 'var(--accent2)';
+}
+
+// ─── Generate ─────────────────────────────────────────────────────────────────
+function generateArray() {
+  const size = +document.getElementById('arr-size').value;
+  document.getElementById('size-val').textContent = size;
+  const arr = Array.from({length: size}, () => Math.floor(Math.random() * 90) + 10);
+  // Reset input hint
+  const hint = document.getElementById('input-hint');
+  hint.textContent = 'Enter comma-separated numbers (2–40 values, each between 1–999)';
+  hint.style.color = '';
+  document.getElementById('custom-array-input').classList.remove('error');
+  loadArray(arr, true);
+}
+
+function scrollToControls() {
+  document.getElementById('btn-play').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function loadArray(arr, scrollToPlay = false) {
+  currentArray = [...arr]; // remember for algo switch
+
+  // Generate all steps for chosen algo
+  if (currentAlgo === 'bubble') steps = bubbleSortSteps([...arr]);
+  else if (currentAlgo === 'selection') steps = selectionSortSteps([...arr]);
+  else if (currentAlgo === 'insertion') steps = insertionSortSteps([...arr]);
+  else if (currentAlgo === 'merge') steps = mergeSortSteps([...arr]);
+  else if (currentAlgo === 'quick') steps = quickSortSteps([...arr]);
+
+  stepIndex = 0;
+  renderStep();
+  document.getElementById('btn-prev').disabled = true;
+  document.getElementById('btn-next').disabled = steps.length <= 1;
+  document.getElementById('btn-play').disabled = steps.length <= 1;
+  document.getElementById('complete-banner').style.display = 'none';
+  if (scrollToPlay) setTimeout(scrollToControls, 50);
+}
+
+// kept for compatibility — loadArray is the real impl above
+
+// ─── Bubble Sort ──────────────────────────────────────────────────────────────
+function bubbleSortSteps(arr) {
+  const steps = [];
+  const n = arr.length;
+  let sortedFrom = n; // everything from sortedFrom is sorted
+
+  steps.push({ arr: [...arr], active: [], compare: [], sorted: [], pivot: [], msg: 'Initial array — ready to sort.' });
+
+  for (let i = 0; i < n - 1; i++) {
+    let swappedAny = false;
+    for (let j = 0; j < sortedFrom - 1; j++) {
+      // compare step
+      steps.push({ arr: [...arr], active: [j], compare: [j+1], sorted: range(sortedFrom, n-1), pivot: [], msg: `Pass ${i+1}: Comparing index ${j} (${arr[j]}) and ${j+1} (${arr[j+1]})` });
+      if (arr[j] > arr[j+1]) {
+        [arr[j], arr[j+1]] = [arr[j+1], arr[j]];
+        swappedAny = true;
+        steps.push({ arr: [...arr], active: [j], compare: [j+1], sorted: range(sortedFrom, n-1), pivot: [], msg: `Pass ${i+1}: Swapped! ${arr[j+1]} > ${arr[j]} ✓` });
+      }
+    }
+    sortedFrom--;
+    steps.push({ arr: [...arr], active: [], compare: [], sorted: range(sortedFrom, n-1), pivot: [], msg: `Pass ${i+1} complete — index ${sortedFrom} is now in place.` });
+    if (!swappedAny) break;
+  }
+  steps.push({ arr: [...arr], active: [], compare: [], sorted: range(0, n-1), pivot: [], msg: '✓ Array fully sorted!' });
+  return steps;
+}
+
+// ─── Selection Sort ───────────────────────────────────────────────────────────
+function selectionSortSteps(arr) {
+  const steps = [];
+  const n = arr.length;
+
+  steps.push({ arr: [...arr], active: [], compare: [], sorted: [], pivot: [], msg: 'Initial array — ready to sort.' });
+
+  for (let i = 0; i < n - 1; i++) {
+    let minIdx = i;
+    for (let j = i + 1; j < n; j++) {
+      steps.push({ arr: [...arr], active: [j], compare: [minIdx], sorted: range(0, i-1), pivot: [minIdx], msg: `Round ${i+1}: Checking index ${j} (${arr[j]}) vs current min at ${minIdx} (${arr[minIdx]})` });
+      if (arr[j] < arr[minIdx]) {
+        minIdx = j;
+        steps.push({ arr: [...arr], active: [j], compare: [], sorted: range(0, i-1), pivot: [minIdx], msg: `New minimum found at index ${minIdx} (${arr[minIdx]})` });
+      }
+    }
+    if (minIdx !== i) {
+      [arr[i], arr[minIdx]] = [arr[minIdx], arr[i]];
+      steps.push({ arr: [...arr], active: [i], compare: [], sorted: range(0, i), pivot: [], msg: `Placed minimum ${arr[i]} at position ${i} ✓` });
+    } else {
+      steps.push({ arr: [...arr], active: [i], compare: [], sorted: range(0, i), pivot: [], msg: `Index ${i} (${arr[i]}) already minimum — no swap needed ✓` });
+    }
+  }
+  steps.push({ arr: [...arr], active: [], compare: [], sorted: range(0, n-1), pivot: [], msg: '✓ Array fully sorted!' });
+  return steps;
+}
+
+// ─── Insertion Sort ───────────────────────────────────────────────────────────
+function insertionSortSteps(arr) {
+  const steps = [];
+  const n = arr.length;
+
+  steps.push({ arr: [...arr], active: [], compare: [], sorted: [0], pivot: [], msg: 'Initial array — first element is trivially sorted.' });
+
+  for (let i = 1; i < n; i++) {
+    let key = arr[i];
+    let j = i - 1;
+    steps.push({ arr: [...arr], active: [i], compare: [], sorted: range(0, i-1), pivot: [i], msg: `Picking key = ${key} at index ${i}` });
+
+    while (j >= 0 && arr[j] > key) {
+      arr[j + 1] = arr[j];
+      steps.push({ arr: [...arr], active: [j+1], compare: [j], sorted: range(0, j-1), pivot: [], msg: `Shifting ${arr[j]} right (index ${j} → ${j+1})` });
+      j--;
+    }
+    arr[j + 1] = key;
+    steps.push({ arr: [...arr], active: [j+1], compare: [], sorted: range(0, i), pivot: [], msg: `Inserted ${key} at position ${j+1} ✓` });
+  }
+  steps.push({ arr: [...arr], active: [], compare: [], sorted: range(0, n-1), pivot: [], msg: '✓ Array fully sorted!' });
+  return steps;
+}
+
+// ─── Merge Sort ───────────────────────────────────────────────────────────────
+function mergeSortSteps(arr) {
+  const steps = [];
+  const a = [...arr];
+  steps.push({ arr: [...a], active: [], compare: [], sorted: [], pivot: [], msg: 'Initial array — Merge Sort divides and conquers.' });
+
+  function mergeSort(arr, l, r) {
+    if (l >= r) return;
+    const mid = Math.floor((l + r) / 2);
+    steps.push({ arr: [...arr], active: [mid], compare: [], sorted: [], pivot: range(l, r), msg: `Dividing [${l}..${r}] → left [${l}..${mid}] & right [${mid+1}..${r}]` });
+    mergeSort(arr, l, mid);
+    mergeSort(arr, mid + 1, r);
+    merge(arr, l, mid, r);
+  }
+
+  function merge(arr, l, mid, r) {
+    const left = arr.slice(l, mid + 1);
+    const right = arr.slice(mid + 1, r + 1);
+    let i = 0, j = 0, k = l;
+    while (i < left.length && j < right.length) {
+      steps.push({ arr: [...arr], active: [k], compare: [l + i, mid + 1 + j], sorted: [], pivot: [], msg: `Merging [${l}..${r}]: comparing ${left[i]} and ${right[j]}` });
+      if (left[i] <= right[j]) {
+        arr[k++] = left[i++];
+      } else {
+        arr[k++] = right[j++];
+      }
+      steps.push({ arr: [...arr], active: [k-1], compare: [], sorted: [], pivot: [], msg: `Placed ${arr[k-1]} at index ${k-1}` });
+    }
+    while (i < left.length) { arr[k++] = left[i++]; steps.push({ arr: [...arr], active: [k-1], compare: [], sorted: [], pivot: [], msg: `Copying remaining left: ${arr[k-1]} → index ${k-1}` }); }
+    while (j < right.length) { arr[k++] = right[j++]; steps.push({ arr: [...arr], active: [k-1], compare: [], sorted: [], pivot: [], msg: `Copying remaining right: ${arr[k-1]} → index ${k-1}` }); }
+    steps.push({ arr: [...arr], active: [], compare: [], sorted: range(l, r), pivot: [], msg: `Merged [${l}..${r}] ✓` });
+  }
+
+  mergeSort(a, 0, a.length - 1);
+  steps.push({ arr: [...a], active: [], compare: [], sorted: range(0, a.length - 1), pivot: [], msg: '✓ Array fully sorted!' });
+  return steps;
+}
+
+// ─── Quick Sort ────────────────────────────────────────────────────────────────
+function quickSortSteps(arr) {
+  const steps = [];
+  const a = [...arr];
+  steps.push({ arr: [...a], active: [], compare: [], sorted: [], pivot: [], msg: 'Initial array — Quick Sort picks a pivot and partitions.' });
+
+  function quickSort(arr, low, high) {
+    if (low < high) {
+      const pi = partition(arr, low, high);
+      quickSort(arr, low, pi - 1);
+      quickSort(arr, pi + 1, high);
+    } else if (low === high) {
+      steps.push({ arr: [...arr], active: [], compare: [], sorted: [low], pivot: [], msg: `Index ${low} is in its final position ✓` });
+    }
+  }
+
+  function partition(arr, low, high) {
+    const pivotVal = arr[high];
+    steps.push({ arr: [...arr], active: [], compare: [], sorted: [], pivot: [high], msg: `Partition [${low}..${high}]: pivot = ${pivotVal} (index ${high})` });
+    let i = low - 1;
+    for (let j = low; j < high; j++) {
+      steps.push({ arr: [...arr], active: [j], compare: [high], sorted: [], pivot: [high], msg: `Comparing ${arr[j]} with pivot ${pivotVal}` });
+      if (arr[j] <= pivotVal) {
+        i++;
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+        if (i !== j) steps.push({ arr: [...arr], active: [i], compare: [j], sorted: [], pivot: [high], msg: `Swapped ${arr[i]} ↔ ${arr[j]} (index ${i} & ${j})` });
+      }
+    }
+    [arr[i + 1], arr[high]] = [arr[high], arr[i + 1]];
+    steps.push({ arr: [...arr], active: [], compare: [], sorted: [i + 1], pivot: [], msg: `Pivot ${pivotVal} placed at final position ${i + 1} ✓` });
+    return i + 1;
+  }
+
+  quickSort(a, 0, a.length - 1);
+  steps.push({ arr: [...a], active: [], compare: [], sorted: range(0, a.length - 1), pivot: [], msg: '✓ Array fully sorted!' });
+  return steps;
+}
+
+function range(a, b) {
+  const r = [];
+  for (let i = a; i <= b; i++) if (i >= 0) r.push(i);
+  return r;
+}
+
+// ─── Render ───────────────────────────────────────────────────────────────────
+function renderStep() {
+  if (steps.length === 0) return;
+  const step = steps[stepIndex];
+  const container = document.getElementById('bar-container');
+  const maxVal = Math.max(...step.arr);
+  const showVals = step.arr.length <= 20;
+
+  container.innerHTML = step.arr.map((val, i) => {
+    let cls = 'bar';
+    if (step.sorted.includes(i)) cls += ' sorted';
+    else if (step.pivot.includes(i)) cls += ' pivot';
+    else if (step.active.includes(i)) cls += ' active';
+    else if (step.compare.includes(i)) cls += ' compare';
+    const h = Math.max(8, Math.round((val / maxVal) * 240));
+    return `<div class="${cls}" style="height:${h}px">${showVals ? `<div class="bar-val">${val}</div>` : ''}</div>`;
+  }).join('');
+
+  document.getElementById('step-info').innerHTML = step.msg;
+  document.getElementById('step-counter').textContent = `step ${stepIndex + 1} / ${steps.length}`;
+  document.getElementById('progress-fill').style.width = ((stepIndex / (steps.length - 1)) * 100) + '%';
+
+  const done = stepIndex === steps.length - 1;
+  document.getElementById('complete-banner').style.display = done ? 'block' : 'none';
+  document.getElementById('btn-prev').disabled = stepIndex === 0;
+  document.getElementById('btn-next').disabled = done;
+  if (done) {
+    stopPlay();
+    setTimeout(() => {
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      document.getElementById('custom-array-input').focus();
+    }, 800);
+  }
+}
+
+// ─── Step Controls ────────────────────────────────────────────────────────────
+function prevStep() {
+  if (stepIndex > 0) { stepIndex--; renderStep(); }
+}
+
+function nextStep() {
+  if (stepIndex < steps.length - 1) { stepIndex++; renderStep(); }
+}
+
+function togglePlay() {
+  if (playing) { stopPlay(); return; }
+  if (stepIndex >= steps.length - 1) return;
+  playing = true;
+  document.getElementById('btn-play').textContent = '⏸ Pause';
+  document.getElementById('btn-play').classList.add('primary');
+  scheduleNext();
+}
+
+function scheduleNext() {
+  const speed = +document.getElementById('speed').value;
+  const delay = Math.round(1200 / speed);
+  playTimer = setTimeout(() => {
+    if (!playing) return;
+    nextStep();
+    if (stepIndex < steps.length - 1) scheduleNext();
+    else stopPlay();
+  }, delay);
+}
+
+function stopPlay() {
+  playing = false;
+  clearTimeout(playTimer);
+  const btn = document.getElementById('btn-play');
+  btn.textContent = '▶ Auto Play';
+  btn.classList.remove('primary');
+}
+
+function reset() {
+  stopPlay();
+  steps = [];
+  stepIndex = -1;
+  document.getElementById('bar-container').innerHTML = '';
+  document.getElementById('step-info').innerHTML = `Press <span style="color:var(--accent)">Generate</span> to start`;
+  document.getElementById('step-counter').textContent = 'step 0 / 0';
+  document.getElementById('progress-fill').style.width = '0%';
+  document.getElementById('complete-banner').style.display = 'none';
+  document.getElementById('btn-prev').disabled = true;
+  document.getElementById('btn-next').disabled = true;
+  document.getElementById('btn-play').disabled = true;
+}
+
+// ─── Algo Selection ───────────────────────────────────────────────────────────
+function selectAlgo(algo) {
+  // Grab current array state BEFORE switching algo
+  const midState = (steps.length > 0 && stepIndex >= 0) ? [...steps[stepIndex].arr] : null;
+
+  currentAlgo = algo;
+  document.querySelectorAll('.algo-tab').forEach((t,i) => t.classList.toggle('active', ['bubble','selection','insertion','merge','quick'][i] === algo));
+  const a = ALGOS[algo];
+  document.getElementById('algo-name').textContent = a.name;
+  document.getElementById('complexity-badges').innerHTML = `
+    <span class="badge best">Best: ${a.best}</span>
+    <span class="badge avg">Avg: ${a.avg}</span>
+    <span class="badge worst">Worst: ${a.worst}</span>
+    <span class="badge space">Space: ${a.space}</span>
+  `;
+
+  if (midState) {
+    // Continue sorting from the current mid-sort state
+    stopPlay();
+    document.getElementById('complete-banner').style.display = 'none';
+
+    if (algo === 'bubble') steps = bubbleSortSteps([...midState]);
+    else if (algo === 'selection') steps = selectionSortSteps([...midState]);
+    else if (algo === 'insertion') steps = insertionSortSteps([...midState]);
+    else if (algo === 'merge') steps = mergeSortSteps([...midState]);
+    else if (algo === 'quick') steps = quickSortSteps([...midState]);
+
+    stepIndex = 0;
+    renderStep();
+
+    document.getElementById('btn-prev').disabled = true;
+    document.getElementById('btn-next').disabled = steps.length <= 1;
+    document.getElementById('btn-play').disabled = false;
+  } else {
+    reset();
+  }
+}
+
+// ─── Speed label ──────────────────────────────────────────────────────────────
+document.getElementById('speed').addEventListener('input', function() {
+  document.getElementById('speed-val').textContent = this.value;
+});
+
+document.getElementById('custom-array-input').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') useCustomArray();
+});
+
+// ─── Init ────────────────────────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  document.getElementById('custom-array-input').focus();
+});
+</script>
+
+<canvas id="night-sky"></canvas>
+
+<script>
+// ─── Night Sky ────────────────────────────────────────────────────────────────
+(function() {
+  const canvas = document.getElementById('night-sky');
+  const ctx = canvas.getContext('2d');
+
+  let stars = [];
+  let shootingStars = [];
+  let W, H;
+
+  function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+
+  function randomBetween(a, b) { return a + Math.random() * (b - a); }
+
+  function initStars() {
+    stars = [];
+    const count = Math.floor((W * H) / 3000);
+    for (let i = 0; i < count; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: randomBetween(0.2, 1.6),
+        alpha: randomBetween(0.3, 1),
+        twinkleSpeed: randomBetween(0.005, 0.025),
+        twinkleDir: Math.random() > 0.5 ? 1 : -1,
+        color: ['#ffffff','#cce0ff','#ffeedd','#dde8ff'][Math.floor(Math.random()*4)]
+      });
+    }
+  }
+
+  function spawnShootingStar() {
+    const angle = randomBetween(20, 45) * Math.PI / 180;
+    const startX = randomBetween(0, W * 0.8);
+    const startY = randomBetween(0, H * 0.4);
+    shootingStars.push({
+      x: startX, y: startY,
+      vx: Math.cos(angle) * randomBetween(8, 16),
+      vy: Math.sin(angle) * randomBetween(8, 16),
+      len: randomBetween(80, 180),
+      alpha: 1,
+      trail: []
+    });
+  }
+
+  function drawNebula() {
+    // Subtle nebula clouds
+    const nebulas = [
+      { x: W*0.15, y: H*0.2, r: W*0.25, c1: 'rgba(80,20,120,0.07)', c2: 'transparent' },
+      { x: W*0.8,  y: H*0.6, r: W*0.2,  c1: 'rgba(20,60,120,0.06)', c2: 'transparent' },
+      { x: W*0.5,  y: H*0.1, r: W*0.3,  c1: 'rgba(60,10,100,0.05)', c2: 'transparent' },
+    ];
+    nebulas.forEach(n => {
+      const g = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, n.r);
+      g.addColorStop(0, n.c1);
+      g.addColorStop(1, n.c2);
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, n.r, 0, Math.PI*2);
+      ctx.fillStyle = g;
+      ctx.fill();
+    });
+  }
+
+  function draw() {
+    // Deep space gradient bg
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0,   '#00001a');
+    grad.addColorStop(0.4, '#03021f');
+    grad.addColorStop(1,   '#060420');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    drawNebula();
+
+    // Stars with twinkle
+    stars.forEach(s => {
+      s.alpha += s.twinkleSpeed * s.twinkleDir;
+      if (s.alpha >= 1)   { s.alpha = 1;   s.twinkleDir = -1; }
+      if (s.alpha <= 0.2) { s.alpha = 0.2; s.twinkleDir =  1; }
+
+      ctx.save();
+      ctx.globalAlpha = s.alpha;
+      // Glow for bigger stars
+      if (s.r > 1) {
+        const glow = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r * 4);
+        glow.addColorStop(0, s.color);
+        glow.addColorStop(1, 'transparent');
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r * 4, 0, Math.PI*2);
+        ctx.fillStyle = glow;
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+      ctx.fillStyle = s.color;
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // Shooting stars
+    shootingStars = shootingStars.filter(ss => ss.alpha > 0.01);
+    shootingStars.forEach(ss => {
+      ss.trail.push({x: ss.x, y: ss.y});
+      if (ss.trail.length > 20) ss.trail.shift();
+      ss.x += ss.vx;
+      ss.y += ss.vy;
+      ss.alpha -= 0.018;
+
+      if (ss.trail.length > 1) {
+        ctx.save();
+        for (let i = 1; i < ss.trail.length; i++) {
+          const t = i / ss.trail.length;
+          ctx.beginPath();
+          ctx.moveTo(ss.trail[i-1].x, ss.trail[i-1].y);
+          ctx.lineTo(ss.trail[i].x, ss.trail[i].y);
+          ctx.strokeStyle = `rgba(255,255,255,${t * ss.alpha})`;
+          ctx.lineWidth = t * 2;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Head flash
+      ctx.save();
+      ctx.globalAlpha = ss.alpha;
+      ctx.beginPath();
+      ctx.arc(ss.x, ss.y, 1.5, 0, Math.PI*2);
+      ctx.fillStyle = 'white';
+      ctx.fill();
+      ctx.restore();
+    });
+
+    requestAnimationFrame(draw);
+  }
+
+  // Spawn shooting star periodically
+  function scheduleShootingStar() {
+    spawnShootingStar();
+    setTimeout(scheduleShootingStar, randomBetween(2500, 6000));
+  }
+
+  window.addEventListener('resize', () => { resize(); initStars(); });
+  resize();
+  initStars();
+  scheduleShootingStar();
+  draw();
+})();
+</script>
+
+</body>
+</html>
